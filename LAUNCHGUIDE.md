@@ -16,7 +16,7 @@ x402 MCP server that lets AI agents pay for HTTP 402–gated content and APIs wi
 
 ## Full description
 
-Xenarch is a non-custodial x402 MCP server. It lets AI agents — Claude, Cursor, LangChain, CrewAI, or any MCP client — resolve HTTP 402 ("Payment Required") responses automatically by signing USDC micropayments on Base L2 (up to $1 per call). The agent wallet only ever holds USDC — no ETH, no gas coin. Publishers get paid directly on-chain: agent wallet → publisher wallet, direct. The publisher pays Xenarch 1% of each payment. Unlike Cloudflare Pay-Per-Crawl, Xenarch works on any host and is fully non-custodial. HTTP 402 has been reserved in the HTTP spec since 1997 — x402 is the open protocol that finally uses it.
+Xenarch is a non-custodial x402 MCP server. It lets AI agents — Claude, Cursor, LangChain, CrewAI, or any MCP client — resolve HTTP 402 ("Payment Required") responses automatically by signing USDC payments on Base L2. The agent wallet only ever holds USDC — no ETH, no gas coin. Publishers get paid directly on-chain: agent wallet → publisher wallet, direct. The publisher pays Xenarch 1% of each payment. Unlike Cloudflare Pay-Per-Crawl, Xenarch works on any host and is fully non-custodial. HTTP 402 has been reserved in the HTTP spec since 1997 — x402 is the open protocol that finally uses it.
 
 Docs & install: https://xenarch.com
 
@@ -81,7 +81,7 @@ Every mutating tool is confirmation-gated (`needs_confirmation` preview → re-i
 - `XENARCH_RPC_URL` — Base RPC endpoint (default `https://mainnet.base.org`)
 - `XENARCH_API_BASE` — Xenarch platform API (default `https://api.xenarch.dev`)
 - `XENARCH_NETWORK` — `base` or `base-sepolia` (default `base`)
-- `XENARCH_MAX_PAYMENT_USD` — max USD per call to auto-approve without prompting
+- `XENARCH_MAX_PAYMENT_USD` — your agent's own spending limit, in USD per payment (optional, no default)
 - `XENARCH_API_TOKEN` — `xa_live_*` control-plane token (required for `xenarch_pay`; fail-closed without it)
 - `XENARCH_SESSION_TOKEN` — SIWE session for management tools (usually set via `xenarch_agent_login` instead)
 

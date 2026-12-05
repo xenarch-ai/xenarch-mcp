@@ -75,10 +75,9 @@ const BUNDLED_SCHEMA: PayLinkSchemaResponse = {
     available: ["base", "ethereum", "bnb", "monad", "tron"],
     note: "Signed params settle in USDC on Base. The owner can also accept USDC/USDT on other networks per link; buyers then pick the coin and network on the hosted page.",
   },
-  max_amount_usd: "1.00",
   fields: [
     { field: "to", group: "A", type: "address", required: true, state: "lit", prompt: "Recipient wallet", advanced: false, enum: null, default: null, auto_fill: "wallet", help: null },
-    { field: "amount", group: "A", type: "amount", required: true, state: "lit", prompt: "Amount in USDC (max 1.00) or 'open'", advanced: false, enum: null, default: null, auto_fill: null, help: null },
+    { field: "amount", group: "A", type: "amount", required: true, state: "lit", prompt: "Amount in USDC or 'open'", advanced: false, enum: null, default: null, auto_fill: null, help: null },
     { field: "currency", group: "A", type: "enum", required: true, state: "lit", prompt: "Currency", advanced: false, enum: ["USDC"], default: "USDC", auto_fill: "USDC", help: null },
     { field: "network", group: "A", type: "enum", required: true, state: "lit", prompt: "Network", advanced: false, enum: ["base"], default: "base", auto_fill: "base", help: null },
     { field: "kind", group: "B", type: "enum", required: true, state: "lit", prompt: "Pay-link kind", advanced: false, enum: ["invoice", "subscription", "donation"], default: "invoice", auto_fill: null, help: null },
@@ -173,7 +172,7 @@ export async function xenarchGetLink(input: XenarchGetLinkInput, config: Xenarch
 // --- create (validate-first) ----------------------------------------------
 
 export const xenarchCreateLinkSchema = z.object({
-  amount: z.string().optional().describe("Amount in USDC, e.g. '0.99' (max 1.00), or 'open'"),
+  amount: z.string().optional().describe("Amount in USDC, e.g. '25.00', or 'open'"),
   kind: z.string().optional().describe("Pay-link kind: invoice, subscription, donation, ticket, bounty, paywall, api_metering, checkout, quick_charge"),
   product_name: z.string().optional().describe("Product / line label"),
   fields: z.record(z.any()).optional().describe("Any additional create-body fields by name (see xenarch_create_link validate output / GET /v1/links/schema)"),

@@ -77,7 +77,7 @@ profile. Same SIWE session as the control plane.
 
 | Tool | Description |
 |------|-------------|
-| `xenarch_create_link` | Create a pay-link. VALIDATE-FIRST: `mode:'validate'` reports missing fields; then `mode:'create'` + `confirm:true` signs + creates. Amount is USDC (max 1.00). |
+| `xenarch_create_link` | Create a pay-link. VALIDATE-FIRST: `mode:'validate'` reports missing fields; then `mode:'create'` + `confirm:true` signs + creates. Amount is USDC. |
 | `xenarch_list_links` | List the merchant's pay-links (newest first), cursor-paginated. Read-only. |
 | `xenarch_get_link` | Get one pay-link's detail (status, params, stats) by id. Read-only. |
 | `xenarch_revoke_link` | Revoke a pay-link by id so it can no longer be paid. Needs `confirm`. |
@@ -90,7 +90,7 @@ profile. Same SIWE session as the control plane.
 <a id="account-tools-auth"></a>
 ### Account tools auth
 
-- **Payments** (group 1) need a funded wallet (`XENARCH_PRIVATE_KEY`) **and** a control-plane link (`XENARCH_API_TOKEN`) — the official MCP refuses to pay without the token (XEN-480: an unlinked agent has no caps). A local per-call cap (`XENARCH_MAX_PAYMENT_USD`, default $1) applies on top of the managed per-tx / daily / monthly caps.
+- **Payments** (group 1) need a funded wallet (`XENARCH_PRIVATE_KEY`) **and** a control-plane link (`XENARCH_API_TOKEN`) — the official MCP refuses to pay without the token (XEN-480: an unlinked agent has no caps). Your agent's own per-payment limit (`XENARCH_MAX_PAYMENT_USD`, optional, no default) applies on top of the managed per-tx / daily / monthly caps.
 - **Control plane + merchant** (groups 2–3) need a SIWE session. Run `xenarch agent login` once — it writes a 7-day `session_token` to `~/.xenarch/config.json`, which the MCP server reads automatically. Re-run when it expires, or call `xenarch_agent_login` directly from your client.
 - Set **`XENARCH_API_TOKEN`** (an `xa_live_` agent key) so `xenarch_pay` is enforced against your **managed** caps/scope and every MCP payment shows up in the dashboard receipts feed. The dashboard is free — sign in with your wallet at [dash.xenarch.dev](https://dash.xenarch.dev) (just a signature, nothing moves) for per-tx / daily / monthly caps, scope rules, a kill switch, and full history. **Without the token, `xenarch_pay` refuses to pay (fail-closed)** so an unlinked agent can't settle uncapped. Note: the dashboard sign-in wallet is your *identity* — separate from the agent's local spending wallet.
 
@@ -235,7 +235,7 @@ Or add the same JSON to any MCP client's config file:
 | `XENARCH_RPC_URL` | `https://mainnet.base.org` | Base RPC endpoint |
 | `XENARCH_API_BASE` | `https://api.xenarch.dev` | Xenarch platform API |
 | `XENARCH_NETWORK` | `base` | Network (`base` or `base-sepolia`) |
-| `XENARCH_MAX_PAYMENT_USD` | `1.00` | Local per-call payment cap (USDC). The only spending ceiling in standalone mode — `xenarch_pay` refuses any single payment above it. Set `0` to remove the cap. For managed per-tx / daily / monthly caps, connect `XENARCH_API_TOKEN`. |
+| `XENARCH_MAX_PAYMENT_USD` | — | Your agent's own spending limit, in USD per payment. `xenarch_pay` and `xenarch_pay_link` refuse any single payment above it. Optional; there is no default. For managed per-tx / daily / monthly caps, connect `XENARCH_API_TOKEN`. With neither set, the agent refuses to pay. |
 
 The control-plane + merchant tools don't use an env var for auth — they read the
 SIWE `session_token` that `xenarch agent login` writes to `~/.xenarch/config.json`.
@@ -279,8 +279,8 @@ No. USDC is the only token the agent wallet ever needs. Fund it with USDC and yo
 **What's the fee?**
 Xenarch charges the publisher 1% of each payment. The agent pays the gate's price and nothing else.
 
-**What's the maximum payment per call?**
-$1 USD.
+**Is there a maximum payment per call?**
+Xenarch sets none. You set your agent's own spending limit: `XENARCH_MAX_PAYMENT_USD` per payment, and per-tx / daily / monthly caps in the dashboard. With no limit set, the agent refuses to pay.
 
 **What is x402?**
 x402 is an open protocol for HTTP 402 Payment Required. A server returns 402 with a price, the client signs a USDC micropayment on Base L2 (or other supported chain), and retries the request with proof of payment.

@@ -6,12 +6,18 @@ import {
   fetchGate,
   fetchGateByDomain,
   payAndFetch,
+  selectAccept,
+  spendingLimitRefusal,
   verifyPayment,
   getWalletAddress,
 } from "@xenarch/core";
-import type { GateResponse, XenarchConfig } from "@xenarch/core";
+import type { AcceptEntry, GateResponse, XenarchConfig } from "@xenarch/core";
 import { reportReceipt } from "../agent-receipts.js";
-import { checkPreflight, formatDenyMessage } from "../agent-preflight.js";
+import {
+  checkPreflight,
+  formatDenyMessage,
+  noSpendingLimitRefusal,
+} from "../agent-preflight.js";
 
 export const paySchema = z.object({
   url: z
@@ -56,31 +62,33 @@ export async function pay(input: PayInput, config: XenarchConfig) {
   // XEN-373: control-plane preflight runs before settlement when
   // XENARCH_API_TOKEN is configured. Returning the deny reason as tool
   // content (not a thrown error) lets the LLM caller surface it cleanly.
-  const accepted = gate.accepts[0];
+  // Price-check the same accepts[] entry payAndFetch will sign (XEN-794),
+  // not accepts[0]: a gate could list a cheap entry first and an expensive
+  // one that gets signed.
+  const accepted = selectAccept(
+    (gate.accepts as AcceptEntry[]) ?? [],
+    gate.network,
+  );
   const baseUnitsForPreflight = accepted?.maxAmountRequired
     ? Number(accepted.maxAmountRequired)
     : 0;
   const amountUsdForPreflight = (baseUnitsForPreflight / 1_000_000).toFixed(4);
 
-  // Local per-call cap (the only ceiling without a token). Surface it as a
-  // clean refusal here rather than letting the deep guard in payAndFetch throw,
-  // so the agent shows the reason instead of an error. The deep guard remains
-  // the backstop for pay-links and direct callers.
-  if (
-    config.maxPaymentUsd &&
-    baseUnitsForPreflight > config.maxPaymentUsd * 1_000_000
-  ) {
-    const amountUsd = (baseUnitsForPreflight / 1_000_000).toFixed(2);
-    const capUsd = config.maxPaymentUsd.toFixed(2);
+  // The agent's own spending limit (XENARCH_MAX_PAYMENT_USD), set by the
+  // owner; no built-in default (XEN-794). Surface it as a clean refusal here
+  // rather than letting the deep guard in payAndFetch throw, so the agent
+  // shows the reason instead of an error. The deep guard remains the backstop
+  // for pay-links and direct callers.
+  const limitRefusal = spendingLimitRefusal(
+    BigInt(accepted?.maxAmountRequired ?? "0"),
+    config,
+  );
+  if (limitRefusal) {
     return {
       success: false,
       refused: true,
-      reason: "local_cap",
-      message:
-        `This payment is $${amountUsd}, above your local per-call cap of $${capUsd}. ` +
-        `Raise it with XENARCH_MAX_PAYMENT_USD (set 0 to remove the cap), or sign in with ` +
-        `your wallet at https://dash.xenarch.dev for managed per-tx / daily / monthly caps — ` +
-        `just a signature, nothing moves.`,
+      reason: "spending_limit",
+      message: limitRefusal,
       url: resourceUrl,
       gate_id: gate.gate_id,
     };
@@ -109,6 +117,17 @@ export async function pay(input: PayInput, config: XenarchConfig) {
     };
   }
   // XEN-480: no more no-token bypass — preflight is allowed here.
+  const noLimit = noSpendingLimitRefusal(preflight, !!config.maxPaymentUsd);
+  if (noLimit) {
+    return {
+      success: false,
+      refused: true,
+      reason: "no_spending_limit",
+      message: noLimit,
+      url: resourceUrl,
+      gate_id: gate.gate_id,
+    };
+  }
   preflightAuthToken = preflight.auth_token;
 
   // Sign the EIP-3009 USDC transfer authorization, submit the payment, and

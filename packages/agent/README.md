@@ -1,6 +1,6 @@
 # Xenarch — non-custodial x402 MCP server for AI agent payments
 
-Xenarch is a non-custodial x402 MCP server that gives any AI agent a wallet and lets it resolve HTTP 402 ("Payment Required") responses automatically. When a site, API, or tool returns HTTP 402 with an x402 challenge, the agent signs a USDC payment on Base L2 and retries — no API keys, no subscriptions, no credit card on file. A local per-call cap (`XENARCH_MAX_PAYMENT_USD`, default $1) guards standalone spending. The agent wallet only ever needs USDC — no ETH, no gas coin of any kind.
+Xenarch is a non-custodial x402 MCP server that gives any AI agent a wallet and lets it resolve HTTP 402 ("Payment Required") responses automatically. When a site, API, or tool returns HTTP 402 with an x402 challenge, the agent signs a USDC payment on Base L2 and retries — no API keys, no subscriptions, no credit card on file. You set your agent's own spending limit (`XENARCH_MAX_PAYMENT_USD` and dashboard caps); with no limit set, it refuses to pay. The agent wallet only ever needs USDC — no ETH, no gas coin of any kind.
 
 ## What makes Xenarch different
 
@@ -30,7 +30,7 @@ pay.json is the open standard for machine-readable pricing, served at `/.well-kn
 
 **What's the fee?** The publisher pays Xenarch 1% of each payment. The agent pays the gate's price.
 
-**What's the max payment?** $1 per call.
+**What's the max payment?** Xenarch sets none. Your agent's own spending limit applies: `XENARCH_MAX_PAYMENT_USD` per payment and per-tx / daily / monthly caps in the dashboard.
 
 Learn more: https://xenarch.com
 
@@ -98,7 +98,7 @@ Open the Cline panel → MCP Servers → Add. Same JSON. Cline reloads servers o
 | `XENARCH_RPC_URL` | `https://mainnet.base.org` | Base RPC endpoint |
 | `XENARCH_API_BASE` | `https://api.xenarch.dev` | Xenarch platform API |
 | `XENARCH_NETWORK` | `base` | Network (`base` or `base-sepolia`) |
-| `XENARCH_MAX_PAYMENT_USD` | — | Max USD per call to auto-approve without prompting |
+| `XENARCH_MAX_PAYMENT_USD` | — | Your agent's own spending limit, in USD per payment. Optional, no default. |
 | `XENARCH_API_TOKEN` | — | **Required** `xa_live_*` token from https://dash.xenarch.dev/agent/settings. Every `xenarch_pay` call **preflights** with the platform (caps + scope + kill switch), reports the receipt back, and on settle failure POSTs a `status='failed'` receipt with the auth_token so the platform refunds the cap charge. **Without it, `xenarch_pay` refuses to pay (fail-closed)** — an unlinked agent has no caps, so it must not settle uncapped. |
 | `XENARCH_SESSION_TOKEN` | — | SIWE session for the management tools (control plane, merchant, subscribers, sites, account). Usually not set by hand — sign in with the `xenarch_agent_login` tool (browser device flow) or the CLI's `xenarch agent login`; both persist the session to `~/.xenarch/config.json`. |
 

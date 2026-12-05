@@ -39,11 +39,10 @@ export function createServer(): McpServer {
           text: JSON.stringify(
             {
               description:
-                "Non-custodial x402 MCP server. AI agents pay HTTP 402–gated APIs with USDC on Base L2, settled agent-to-publisher direct on-chain. The publisher pays Xenarch 1% of each payment. The agent wallet only ever holds USDC; no ETH or other gas coin needed. A local per-call cap (default $1, set XENARCH_MAX_PAYMENT_USD to change; 0 disables) guards standalone use; connect XENARCH_API_TOKEN for managed per-tx/daily/monthly caps.",
+                "Non-custodial x402 MCP server. AI agents pay HTTP 402–gated APIs with USDC on Base L2, settled agent-to-publisher direct on-chain. The publisher pays Xenarch 1% of each payment. The agent wallet only ever holds USDC; no ETH or other gas coin needed. Payments follow your agent's own spending limit: XENARCH_MAX_PAYMENT_USD (per payment) and/or managed per-tx/daily/monthly caps via XENARCH_API_TOKEN. With no limit set, the agent refuses to pay.",
               supported_networks: ["base", "base-sepolia"],
               supported_assets: ["USDC"],
               protocol: "x402",
-              default_max_payment_usd: 1.0,
               flow: [
                 "1. Agent calls xenarch_check_gate to discover if a URL has an x402 payment gate",
                 "2. Gate returns price, accepted payment requirements, seller wallet, network and asset",
@@ -415,7 +414,7 @@ export function createServer(): McpServer {
   );
   registerAgentTool(
     "xenarch_create_link",
-    "Create a pay-link. VALIDATE-FIRST: call with mode:'validate' (default) to learn which fields are missing (each missing field includes a prompt to ask the user); once valid, call again with mode:'create' and confirm:true to sign + create. Signs with the agent's local key — the signer must equal the SIWE session wallet. Amount is USDC (max 1.00).",
+    "Create a pay-link. VALIDATE-FIRST: call with mode:'validate' (default) to learn which fields are missing (each missing field includes a prompt to ask the user); once valid, call again with mode:'create' and confirm:true to sign + create. Signs with the agent's local key — the signer must equal the SIWE session wallet. Amount is USDC.",
     merchant.xenarchCreateLinkSchema,
     { title: "Create Pay-Link", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     merchant.xenarchCreateLink,

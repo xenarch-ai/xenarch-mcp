@@ -9,12 +9,18 @@ import {
   initiateLinkPayment,
   claimLinkPayment,
   settleX402,
+  selectAccept,
   getWalletAddress,
+  type AcceptEntry,
   type XenarchConfig,
   type GateResponse,
   type PayLinkClaimResponse,
 } from "@xenarch/core";
-import { checkPreflight, formatDenyMessage } from "../agent-preflight.js";
+import {
+  checkPreflight,
+  formatDenyMessage,
+  noSpendingLimitRefusal,
+} from "../agent-preflight.js";
 import { reportReceipt } from "../agent-receipts.js";
 
 const CLAIM_RETRIES = 6;
@@ -54,17 +60,26 @@ export interface PayLinkFlowResult {
 export async function payLinkWrapped(
   config: XenarchConfig,
   linkId: string,
-  maxPriceUsd: number,
+  maxPriceUsd?: number,
 ): Promise<PayLinkFlowResult> {
   const env = await initiateLinkPayment(config.apiBase, linkId);
   if (env.error) throw new Error(env.error);
   if (!env.accepts.length) {
     throw new Error("Pay-link returned no payment options (open-amount links aren't payable here yet).");
   }
-  const accept = env.accepts.find((a) => a.scheme === "exact") ?? env.accepts[0];
+  // Price-check the same entry settleX402 signs (XEN-794).
+  const accept = selectAccept(env.accepts as AcceptEntry[], env.network);
+  if (!accept?.maxAmountRequired || !accept.payTo) {
+    throw new Error("Pay-link has no payable option (need scheme=exact + payTo + amount).");
+  }
   const priceUsd = formatUnits(BigInt(accept.maxAmountRequired), 6);
-  if (parseFloat(priceUsd) > maxPriceUsd) {
-    throw new Error(`Pay-link price $${priceUsd} exceeds max_price_usd $${maxPriceUsd}.`);
+  // Optional per-call limit the caller passes (max_price_usd). The agent's own
+  // spending limit (XENARCH_MAX_PAYMENT_USD / managed caps) is enforced by
+  // the preflight below and the settle backstop; there is no built-in limit.
+  if (maxPriceUsd !== undefined && parseFloat(priceUsd) > maxPriceUsd) {
+    throw new Error(
+      `Pay-link price $${priceUsd} is above the max_price_usd limit you set ($${maxPriceUsd}).`,
+    );
   }
 
   // Agent control-plane preflight (XEN-373): gate the pay-link by the agent's
@@ -85,6 +100,11 @@ export async function payLinkWrapped(
     throw new Error(reason);
   }
   // XEN-480: preflight is allowed here (the !ok branch threw above).
+  const noLimit = noSpendingLimitRefusal(
+    preflight,
+    !!config.maxPaymentUsd || maxPriceUsd !== undefined,
+  );
+  if (noLimit) throw new Error(`Refused: ${noLimit}`);
   const authToken = preflight.auth_token;
 
   const gate: GateResponse = {
@@ -129,12 +149,12 @@ export async function payLinkWrapped(
 
 export const xenarchPayLinkSchema = z.object({
   link_id: z.string().describe("The Xenarch pay-link id to pay"),
-  max_price_usd: z.number().optional().describe("Refuse to pay if the price exceeds this (default 1.00)"),
+  max_price_usd: z.number().positive().optional().describe("Optional: your own limit for this payment. Refuse to pay if the price is above it. Your agent's own spending limit (XENARCH_MAX_PAYMENT_USD, dashboard caps) always applies."),
 });
 export type XenarchPayLinkInput = z.infer<typeof xenarchPayLinkSchema>;
 
 export async function xenarchPayLink(input: XenarchPayLinkInput, config: XenarchConfig) {
-  const res = await payLinkWrapped(config, input.link_id, input.max_price_usd ?? 1.0);
+  const res = await payLinkWrapped(config, input.link_id, input.max_price_usd);
   // Report the receipt (best-effort; no-op without a control-plane token) so
   // pay-link payments show up in `agent receipts` like gate-pay does.
   try {

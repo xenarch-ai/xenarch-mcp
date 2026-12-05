@@ -39,7 +39,7 @@
           "name": "XENARCH_NETWORK"
         },
         {
-          "description": "Local per-call payment cap in USDC (default 1.00). The only spending ceiling in standalone mode; set 0 to disable. Connect XENARCH_API_TOKEN for managed per-tx/daily/monthly caps.",
+          "description": "Your agent's own spending limit, in USD per payment. Optional, no default. Connect XENARCH_API_TOKEN for managed per-tx/daily/monthly caps; with no limit set, the agent refuses to pay.",
           "isRequired": false,
           "format": "string",
           "isSecret": false,
@@ -78,7 +78,7 @@
           "name": "XENARCH_NETWORK"
         },
         {
-          "description": "Local per-call payment cap in USDC (default 1.00). The only spending ceiling in standalone mode; set 0 to disable. Connect XENARCH_API_TOKEN for managed per-tx/daily/monthly caps.",
+          "description": "Your agent's own spending limit, in USD per payment. Optional, no default. Connect XENARCH_API_TOKEN for managed per-tx/daily/monthly caps; with no limit set, the agent refuses to pay.",
           "isRequired": false,
           "format": "string",
           "isSecret": false,
