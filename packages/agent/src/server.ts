@@ -39,7 +39,7 @@ export function createServer(): McpServer {
           text: JSON.stringify(
             {
               description:
-                "Non-custodial x402 MCP server. AI agents pay HTTP 402–gated APIs with USDC on Base L2, settled agent-to-publisher direct on-chain. The publisher pays Xenarch 1% of each payment. The agent wallet only ever holds USDC; no ETH or other gas coin needed. Payments follow your agent's own spending limit: XENARCH_MAX_PAYMENT_USD (per payment) and/or managed per-tx/daily/monthly caps via XENARCH_API_TOKEN. With no limit set, the agent refuses to pay.",
+                "Non-custodial x402 MCP server. AI agents pay HTTP 402–gated APIs with USDC on Base L2, settled agent-to-publisher direct on-chain. The publisher pays Xenarch 1% of each payment. The agent wallet only ever holds USDC; no ETH or other gas coin needed. Payments follow your agent's own spending limit: XENARCH_MAX_PAYMENT_USD (per payment) and/or managed per-tx/daily/monthly caps via XENARCH_API_TOKEN. With no limit set, the agent refuses to pay.", // parity-guard: allow x402 agent payments are Base-only by design
               supported_networks: ["base", "base-sepolia"],
               supported_assets: ["USDC"],
               protocol: "x402",
