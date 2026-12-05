@@ -1,5 +1,5 @@
 import { privateKeyToAccount } from "viem/accounts";
-import { parseUnits, type Hex } from "viem";
+import { formatUnits, parseUnits, type Hex } from "viem";
 import type { GateResponse, PaymentResult, XenarchConfig } from "./types.js";
 
 // USDC on Base mainnet (XEN-385 — manual settle, dropped x402-fetch
@@ -34,27 +34,50 @@ const TRANSFER_WITH_AUTHORIZATION_TYPES = {
 const GATE_ID_HEADER = "X-Xenarch-Gate-Id";
 const TX_HASH_HEADER = "X-Xenarch-Tx-Hash";
 
-// Local (no-token) per-call spending guard. The $1 default lives in
-// DEFAULT_CONFIG; override with XENARCH_MAX_PAYMENT_USD (0 removes it). This
-// is the only ceiling in standalone mode — managed per-tx/daily/monthly caps
-// require an XENARCH_API_TOKEN. The pay tool checks this earlier and returns a
-// clean refusal; this is the backstop covering pay-links and direct callers.
-function enforceLocalCap(amount: bigint, config: XenarchConfig): void {
-  if (!config.maxPaymentUsd) return;
-  const cap = parseUnits(config.maxPaymentUsd.toString(), USDC_DECIMALS);
-  if (amount > cap) {
-    const amountUsd = (Number(amount) / 10 ** USDC_DECIMALS).toFixed(2);
-    const capUsd = config.maxPaymentUsd.toFixed(2);
-    throw new Error(
-      `Refused: this payment is $${amountUsd}, above your local per-call cap of $${capUsd}. ` +
-        `Raise it with XENARCH_MAX_PAYMENT_USD (set 0 to remove the cap), or sign in with your ` +
-        `wallet at https://dash.xenarch.dev for managed per-tx / daily / monthly caps — just a ` +
-        `signature, nothing moves.`,
+// The agent's own spending limit (XEN-794). Xenarch sets no limit; the owner
+// does: XENARCH_MAX_PAYMENT_USD (per payment) and/or the dashboard's managed
+// caps (XENARCH_API_TOKEN, enforced upstream by the control-plane preflight).
+// With neither, refuse rather than pay unlimited. The pay tool checks this
+// earlier and returns a clean refusal; this is the backstop covering
+// pay-links and direct callers.
+export function spendingLimitRefusal(
+  amount: bigint,
+  config: XenarchConfig,
+): string | null {
+  if (config.maxPaymentUsdInvalid) {
+    return (
+      "XENARCH_MAX_PAYMENT_USD is set but is not a positive USD amount, so the agent " +
+      "will not pay until it can read your spending limit. Fix the value (e.g. 25.00)."
     );
   }
+  if (config.maxPaymentUsd) {
+    const limit = parseUnits(config.maxPaymentUsd.toFixed(USDC_DECIMALS), USDC_DECIMALS);
+    if (amount > limit) {
+      const amountUsd = formatUnits(amount, USDC_DECIMALS);
+      return (
+        `This payment is $${amountUsd}, above your agent's own spending limit of ` +
+        `$${config.maxPaymentUsd} per payment (XENARCH_MAX_PAYMENT_USD). Raise that limit ` +
+        `if you want the agent to pay this.`
+      );
+    }
+    return null;
+  }
+  if (!config.managedCaps) {
+    return (
+      "No spending limit is set for this agent, so it will not pay. Connect XENARCH_API_TOKEN " +
+      "and set your agent's caps at https://dash.xenarch.dev/agent/caps, or set your own " +
+      "per-payment limit with XENARCH_MAX_PAYMENT_USD."
+    );
+  }
+  return null;
 }
 
-interface AcceptEntry {
+function enforceSpendingLimit(amount: bigint, config: XenarchConfig): void {
+  const refusal = spendingLimitRefusal(amount, config);
+  if (refusal) throw new Error(`Refused: ${refusal}`);
+}
+
+export interface AcceptEntry {
   scheme?: string;
   network?: string;
   payTo?: string;
@@ -97,7 +120,9 @@ export class NoFacilitatorSettledError extends Error {
   }
 }
 
-function selectAccept(
+/** The accepts[] entry this client signs. Callers that price-check a payment
+ *  before signing (preflight, spending limits) must use the same entry. */
+export function selectAccept(
   accepts: AcceptEntry[],
   network: string,
 ): AcceptEntry | null {
@@ -206,7 +231,7 @@ export async function settleX402(
   }
 
   const amount = BigInt(accept.maxAmountRequired);
-  enforceLocalCap(amount, config);
+  enforceSpendingLimit(amount, config);
 
   const from = account.address;
   const validAfter = 0n;
@@ -294,11 +319,11 @@ export async function payAndFetch(
   }
 
   // The gate's `maxAmountRequired` is already in base units (e.g.
-  // "3000" = $0.003 USDC at 6 decimals). The local per-call cap is the
-  // standalone-mode ceiling; managed caps (with a token) are enforced
-  // upstream by the control-plane preflight.
+  // "3000" = $0.003 USDC at 6 decimals). The owner's own limit is checked
+  // here; managed caps (with a token) are enforced upstream by the
+  // control-plane preflight.
   const amount = BigInt(accept.maxAmountRequired);
-  enforceLocalCap(amount, config);
+  enforceSpendingLimit(amount, config);
 
   const from = account.address;
   const validAfter = 0n;

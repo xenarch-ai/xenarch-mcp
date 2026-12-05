@@ -1,4 +1,5 @@
-export { payAndFetch, settleX402 } from "./payment.js";
+export { payAndFetch, settleX402, spendingLimitRefusal, selectAccept } from "./payment.js";
+export type { AcceptEntry } from "./payment.js";
 export {
   fetchGate,
   fetchGateByDomain,

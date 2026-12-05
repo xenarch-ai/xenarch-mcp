@@ -86,14 +86,20 @@ export async function loadConfig(): Promise<LoadConfigResult> {
     config.network = process.env.XENARCH_NETWORK as "base" | "base-sepolia";
   }
   if (process.env.XENARCH_MAX_PAYMENT_USD) {
-    // Fail safe: a malformed value (typo, non-numeric, negative) must NOT
-    // silently disable the cap — keep the default. `0` is the documented
-    // opt-out and is allowed through.
-    const parsed = parseFloat(process.env.XENARCH_MAX_PAYMENT_USD);
-    if (Number.isFinite(parsed) && parsed >= 0) {
+    // The owner's own per-payment spending limit. A malformed value (typo,
+    // non-numeric, zero, negative) never means "unlimited": payments are
+    // refused until the owner fixes it.
+    const parsed = Number(process.env.XENARCH_MAX_PAYMENT_USD);
+    if (Number.isFinite(parsed) && parsed > 0) {
       config.maxPaymentUsd = parsed;
+    } else {
+      config.maxPaymentUsdInvalid = true;
+      console.error(
+        "[xenarch] XENARCH_MAX_PAYMENT_USD must be a positive USD amount; payments are refused until it is fixed.",
+      );
     }
   }
+  config.managedCaps = !!process.env.XENARCH_API_TOKEN;
   if (process.env.XENARCH_SESSION_TOKEN) {
     config.sessionToken = process.env.XENARCH_SESSION_TOKEN;
   }

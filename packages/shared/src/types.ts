@@ -64,7 +64,16 @@ export interface XenarchConfig {
   rpcUrl: string;
   apiBase: string;
   network: "base" | "base-sepolia";
+  // The owner's own per-payment spending limit for this agent, in USD
+  // (XENARCH_MAX_PAYMENT_USD). No built-in default: unset means "no own
+  // limit", and payments then rely on the managed dashboard caps.
   maxPaymentUsd?: number;
+  // XENARCH_MAX_PAYMENT_USD was set but unreadable: refuse every payment
+  // rather than drop the owner's limit.
+  maxPaymentUsdInvalid?: boolean;
+  // True when XENARCH_API_TOKEN is set, so the dashboard's managed per-tx /
+  // daily / monthly caps gate every payment through the preflight.
+  managedCaps?: boolean;
   allowedDomains?: string[];
   blockedDomains?: string[];
   // SIWE owner session for the agent control plane (/me/agent/*). Reused
@@ -82,14 +91,9 @@ export const DEFAULT_CONFIG: Omit<XenarchConfig, "privateKey"> = {
   // xenarch.com homepage, so it can never serve an API call.
   apiBase: "https://api.xenarch.dev",
   network: "base",
-  // Default per-call payment ceiling for standalone (no-token) use. The $1
-  // figure is positioning, not protocol — payment amounts are otherwise
-  // unbounded, so an unconfigured agent could drain its wallet in one call to
-  // a hostile gate. This local cap is the only ceiling without a token.
-  // Override with XENARCH_MAX_PAYMENT_USD; set it to 0 to remove the cap.
-  // Managed per-tx / daily / monthly caps live in the dashboard (opt-in via
-  // XENARCH_API_TOKEN).
-  maxPaymentUsd: 1.0,
+  // No default spending limit (XEN-794). The owner sets the agent's own limit
+  // with XENARCH_MAX_PAYMENT_USD and/or managed caps in the dashboard
+  // (XENARCH_API_TOKEN). With neither, payments are refused, never unlimited.
 };
 
 // --- Agent control plane (SIWE: /v1/me/agent/*) ---
@@ -252,7 +256,6 @@ export interface PayLinkSchemaResponse {
     available: string[];
     note?: string;
   } | null;
-  max_amount_usd: string;
   fields: PayLinkSchemaField[];
 }
 
