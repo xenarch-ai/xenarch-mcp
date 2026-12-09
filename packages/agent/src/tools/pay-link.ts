@@ -100,10 +100,10 @@ export async function payLinkWrapped(
     throw new Error(reason);
   }
   // XEN-480: preflight is allowed here (the !ok branch threw above).
-  const noLimit = noSpendingLimitRefusal(
-    preflight,
-    !!config.maxPaymentUsd || maxPriceUsd !== undefined,
-  );
+  // Only an owner-set limit counts here: XENARCH_MAX_PAYMENT_USD or dashboard
+  // caps. max_price_usd comes from the calling AI on each call, so it can
+  // narrow a payment but never stands in for the owner's limit.
+  const noLimit = noSpendingLimitRefusal(preflight, !!config.maxPaymentUsd);
   if (noLimit) throw new Error(`Refused: ${noLimit}`);
   const authToken = preflight.auth_token;
 
@@ -149,7 +149,7 @@ export async function payLinkWrapped(
 
 export const xenarchPayLinkSchema = z.object({
   link_id: z.string().describe("The Xenarch pay-link id to pay"),
-  max_price_usd: z.number().positive().optional().describe("Optional: your own limit for this payment. Refuse to pay if the price is above it. Your agent's own spending limit (XENARCH_MAX_PAYMENT_USD, dashboard caps) always applies."),
+  max_price_usd: z.number().positive().optional().describe("Optional: refuse to pay if the link's price is above this. Your agent's own spending limit (XENARCH_MAX_PAYMENT_USD, dashboard caps) always applies."),
 });
 export type XenarchPayLinkInput = z.infer<typeof xenarchPayLinkSchema>;
 

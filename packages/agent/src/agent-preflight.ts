@@ -34,7 +34,7 @@ export interface PreflightAllow {
 
 /**
  * XEN-794: an allowed preflight with no dashboard caps and no own limit
- * (XENARCH_MAX_PAYMENT_USD / max_price_usd) means nothing bounds this
+ * (XENARCH_MAX_PAYMENT_USD) means nothing bounds this
  * payment. Refuse instead of paying unlimited. Nothing was charged against
  * caps (there are none), so no refund receipt is needed.
  */
